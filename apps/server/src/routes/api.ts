@@ -1,11 +1,29 @@
 import { UsernameSchema } from "@watchparty/shared";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { ZodError, z } from "zod";
-import type { TokenService } from "../auth/token.js";
+import type { SessionTokenPayload, TokenService } from "../auth/token.js";
 import type { PostgresClient } from "../db/postgres.js";
 import type { RedisClients } from "../db/redis.js";
 import { AppError } from "../domain/errors.js";
+import type { AuthService } from "../services/AuthService.js";
 import type { RoomService } from "../services/RoomService.js";
+import { RateLimiter } from "../ws/RateLimiter.js";
+
+const RegisterSchema = z.object({
+  username: UsernameSchema,
+  email: z.string().trim().email("Invalid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters").max(128),
+});
+
+const LoginSchema = z.object({
+  email: z.string().trim().email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
+const Verify2FASchema = z.object({
+  challengeId: z.string().uuid("Invalid challengeId"),
+  otp: z.string().trim().regex(/^\d{6}$/, "OTP must be a 6-digit code"),
+});
 
 const GuestAuthSchema = z.object({
   username: UsernameSchema,
@@ -13,20 +31,51 @@ const GuestAuthSchema = z.object({
 });
 
 const CreateRoomSchema = z.object({
-  username: UsernameSchema,
-  userId: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(120).optional(),
   videoUrlOrId: z.string().trim().optional(),
   allowRequests: z.boolean().optional(),
 });
 
+interface AuthenticatedRequest extends Request {
+  user?: SessionTokenPayload;
+}
+
 export function createApiRouter(deps: {
   pg: PostgresClient;
   redis: RedisClients;
+  authService: AuthService;
   roomService: RoomService;
   tokenService: TokenService;
 }): Router {
   const router = Router();
+
+  const requireAuth = (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    if (!token) {
+      next(new AppError("UNAUTHORIZED", "Authentication required"));
+      return;
+    }
+    try {
+      req.user = deps.tokenService.verifySession(token);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  const httpRateLimit = (scope: string, maxRequests: number, windowSec: number) => {
+    const limiter = new RateLimiter(deps.redis.command, maxRequests, windowSec);
+    return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+      try {
+        const identity = req.user?.userId ?? req.ip ?? "unknown";
+        await limiter.consumeKey(`ratelimit:http:${scope}:${identity}`);
+        next();
+      } catch (err) {
+        next(err);
+      }
+    };
+  };
 
   router.get("/healthz", (_req, res) => {
     res.json({ ok: true, service: "watchparty-gateway", timestamp: new Date().toISOString() });
@@ -47,7 +96,37 @@ export function createApiRouter(deps: {
     });
   });
 
-  router.post("/api/auth/guest", async (req, res, next) => {
+  router.post("/api/auth/register", httpRateLimit("register", 5, 60), async (req, res, next) => {
+    try {
+      const body = RegisterSchema.parse(req.body);
+      const auth = await deps.authService.register(body);
+      res.status(201).json(auth);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/api/auth/login", httpRateLimit("login", 5, 60), async (req, res, next) => {
+    try {
+      const body = LoginSchema.parse(req.body);
+      const challenge = await deps.authService.login(body);
+      res.status(200).json(challenge);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/api/auth/verify-2fa", httpRateLimit("verify2fa", 5, 60), async (req, res, next) => {
+    try {
+      const body = Verify2FASchema.parse(req.body);
+      const auth = await deps.authService.verify2FA(body);
+      res.status(200).json(auth);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post("/api/auth/guest", httpRateLimit("guest", 10, 60), async (req, res, next) => {
     try {
       const body = GuestAuthSchema.parse(req.body);
       const user = await deps.roomService.ensureGuestUser(body.username, body.userId);
@@ -58,21 +137,22 @@ export function createApiRouter(deps: {
     }
   });
 
-  router.post("/api/rooms", async (req, res, next) => {
+  router.get("/api/auth/me", requireAuth, (req: AuthenticatedRequest, res) => {
+    res.json({ user: req.user });
+  });
+
+  router.post("/api/rooms", requireAuth, httpRateLimit("create_room", 10, 60), async (req: AuthenticatedRequest, res, next) => {
     try {
       const body = CreateRoomSchema.parse(req.body);
+      const user = req.user!;
       const created = await deps.roomService.createRoom({
-        hostUserId: body.userId,
-        username: body.username,
+        hostUserId: user.userId,
+        username: user.username,
         title: body.title,
         videoUrlOrId: body.videoUrlOrId,
         allowRequests: body.allowRequests,
       });
-      const token = deps.tokenService.signSession({
-        userId: created.hostUserId,
-        username: created.username,
-      });
-      res.status(201).json({ ...created, token });
+      res.status(201).json(created);
     } catch (err) {
       next(err);
     }

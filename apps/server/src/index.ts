@@ -11,7 +11,9 @@ import { QueueProducer } from "./queues/QueueProducer.js";
 import { createApiRouter } from "./routes/api.js";
 import { AccessControlService } from "./services/AccessControlService.js";
 import { ApprovalService } from "./services/ApprovalService.js";
+import { AuthService } from "./services/AuthService.js";
 import { ChatService } from "./services/ChatService.js";
+import { EmailService } from "./services/EmailService.js";
 import { PlaybackSyncService } from "./services/PlaybackSyncService.js";
 import { RoomService } from "./services/RoomService.js";
 import { MessageHandler } from "./ws/MessageHandler.js";
@@ -24,6 +26,8 @@ async function main(): Promise<void> {
   const redisClients = createRedisClients(env.REDIS_URL);
 
   const tokenService = new TokenService(env.JWT_SECRET);
+  const emailService = new EmailService(env);
+  const authService = new AuthService(pg, redisClients.command, tokenService, emailService);
   const queues = new QueueProducer(redisClients.command, env);
   const roomManager = new RoomManager(redisClients.command, pg);
   const acl = new AccessControlService(queues);
@@ -58,6 +62,7 @@ async function main(): Promise<void> {
     createApiRouter({
       pg,
       redis: redisClients,
+      authService,
       roomService,
       tokenService,
     }),

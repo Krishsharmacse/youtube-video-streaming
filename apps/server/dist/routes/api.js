@@ -2,19 +2,45 @@ import { UsernameSchema } from "@watchparty/shared";
 import { Router } from "express";
 import { ZodError, z } from "zod";
 import { AppError } from "../domain/errors.js";
+const RegisterSchema = z.object({
+    username: UsernameSchema,
+    email: z.string().trim().email("Invalid email address"),
+    password: z.string().min(6, "Password must be at least 6 characters").max(128),
+});
+const LoginSchema = z.object({
+    email: z.string().trim().email("Invalid email address"),
+    password: z.string().min(1, "Password is required"),
+});
+const Verify2FASchema = z.object({
+    challengeId: z.string().uuid("Invalid challengeId"),
+    otp: z.string().trim().regex(/^\d{6}$/, "OTP must be a 6-digit code"),
+});
 const GuestAuthSchema = z.object({
     username: UsernameSchema,
     userId: z.string().uuid().optional(),
 });
 const CreateRoomSchema = z.object({
-    username: UsernameSchema,
-    userId: z.string().uuid().optional(),
     title: z.string().trim().min(1).max(120).optional(),
     videoUrlOrId: z.string().trim().optional(),
     allowRequests: z.boolean().optional(),
 });
 export function createApiRouter(deps) {
     const router = Router();
+    const requireAuth = (req, _res, next) => {
+        const header = req.headers.authorization;
+        const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : "";
+        if (!token) {
+            next(new AppError("UNAUTHORIZED", "Authentication required"));
+            return;
+        }
+        try {
+            req.user = deps.tokenService.verifySession(token);
+            next();
+        }
+        catch (err) {
+            next(err);
+        }
+    };
     router.get("/healthz", (_req, res) => {
         res.json({ ok: true, service: "watchparty-gateway", timestamp: new Date().toISOString() });
     });
@@ -32,6 +58,36 @@ export function createApiRouter(deps) {
             checks: { postgres: pgOk, redis: redisOk },
         });
     });
+    router.post("/api/auth/register", async (req, res, next) => {
+        try {
+            const body = RegisterSchema.parse(req.body);
+            const auth = await deps.authService.register(body);
+            res.status(201).json(auth);
+        }
+        catch (err) {
+            next(err);
+        }
+    });
+    router.post("/api/auth/login", async (req, res, next) => {
+        try {
+            const body = LoginSchema.parse(req.body);
+            const challenge = await deps.authService.login(body);
+            res.status(200).json(challenge);
+        }
+        catch (err) {
+            next(err);
+        }
+    });
+    router.post("/api/auth/verify-2fa", async (req, res, next) => {
+        try {
+            const body = Verify2FASchema.parse(req.body);
+            const auth = await deps.authService.verify2FA(body);
+            res.status(200).json(auth);
+        }
+        catch (err) {
+            next(err);
+        }
+    });
     router.post("/api/auth/guest", async (req, res, next) => {
         try {
             const body = GuestAuthSchema.parse(req.body);
@@ -43,21 +99,21 @@ export function createApiRouter(deps) {
             next(err);
         }
     });
-    router.post("/api/rooms", async (req, res, next) => {
+    router.get("/api/auth/me", requireAuth, (req, res) => {
+        res.json({ user: req.user });
+    });
+    router.post("/api/rooms", requireAuth, async (req, res, next) => {
         try {
             const body = CreateRoomSchema.parse(req.body);
+            const user = req.user;
             const created = await deps.roomService.createRoom({
-                hostUserId: body.userId,
-                username: body.username,
+                hostUserId: user.userId,
+                username: user.username,
                 title: body.title,
                 videoUrlOrId: body.videoUrlOrId,
                 allowRequests: body.allowRequests,
             });
-            const token = deps.tokenService.signSession({
-                userId: created.hostUserId,
-                username: created.username,
-            });
-            res.status(201).json({ ...created, token });
+            res.status(201).json(created);
         }
         catch (err) {
             next(err);

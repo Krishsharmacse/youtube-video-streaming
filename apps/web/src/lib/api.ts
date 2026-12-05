@@ -17,10 +17,17 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-export interface GuestAuthResponse {
+export interface AuthResponse {
   userId: string;
   username: string;
+  email?: string;
   token: string;
+}
+
+export interface Login2FAChallenge {
+  requires2FA: true;
+  challengeId: string;
+  message: string;
 }
 
 export interface CreateRoomResponse {
@@ -30,7 +37,6 @@ export interface CreateRoomResponse {
   username: string;
   title: string;
   videoId: string;
-  token: string;
 }
 
 export interface RoomSummaryResponse {
@@ -42,22 +48,57 @@ export interface RoomSummaryResponse {
   videoId: string;
 }
 
-export function authenticateGuest(username: string, userId?: string): Promise<GuestAuthResponse> {
-  return requestJson<GuestAuthResponse>("/api/auth/guest", {
+export function registerUser(input: {
+  username: string;
+  email: string;
+  password: string;
+}): Promise<AuthResponse> {
+  return requestJson<AuthResponse>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function loginUser(input: {
+  email: string;
+  password: string;
+}): Promise<Login2FAChallenge> {
+  return requestJson<Login2FAChallenge>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function verify2FA(input: {
+  challengeId: string;
+  otp: string;
+}): Promise<AuthResponse> {
+  return requestJson<AuthResponse>("/api/auth/verify-2fa", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function authenticateGuest(username: string, userId?: string): Promise<AuthResponse> {
+  return requestJson<AuthResponse>("/api/auth/guest", {
     method: "POST",
     body: JSON.stringify({ username, userId }),
   });
 }
 
-export function createRoom(input: {
-  username: string;
-  userId?: string;
-  title?: string;
-  videoUrlOrId?: string;
-  allowRequests?: boolean;
-}): Promise<CreateRoomResponse> {
+export function createRoom(
+  token: string,
+  input: {
+    title?: string;
+    videoUrlOrId?: string;
+    allowRequests?: boolean;
+  },
+): Promise<CreateRoomResponse> {
   return requestJson<CreateRoomResponse>("/api/rooms", {
     method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify(input),
   });
 }

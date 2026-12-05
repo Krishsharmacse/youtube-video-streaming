@@ -21,6 +21,11 @@ const EnvSchema = z.object({
     IDLE_ROOM_TTL_MS: z.coerce.number().int().min(10000).default(1800000),
     RATE_LIMIT_MAX_EVENTS: z.coerce.number().int().positive().default(15),
     RATE_LIMIT_WINDOW_SEC: z.coerce.number().int().positive().default(5),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(587),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    SMTP_FROM: z.string().default("WatchParty <noreply@watchparty.local>"),
 });
 export function loadEnv() {
     return EnvSchema.parse(process.env);

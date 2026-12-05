@@ -1,8 +1,9 @@
 import type { Redis } from "ioredis";
 export declare class RateLimiter {
     private readonly redis;
-    private readonly maxEvents;
-    private readonly windowSec;
+    private readonly capacity;
+    private readonly refillRatePerMs;
+    private readonly ttlSeconds;
     constructor(redis: Redis, maxEvents: number, windowSec: number);
     consume(socketId: string): Promise<void>;
 }

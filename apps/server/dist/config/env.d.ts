@@ -16,6 +16,11 @@ declare const EnvSchema: z.ZodObject<{
     IDLE_ROOM_TTL_MS: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
     RATE_LIMIT_MAX_EVENTS: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
     RATE_LIMIT_WINDOW_SEC: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    SMTP_HOST: z.ZodOptional<z.ZodString>;
+    SMTP_PORT: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    SMTP_USER: z.ZodOptional<z.ZodString>;
+    SMTP_PASS: z.ZodOptional<z.ZodString>;
+    SMTP_FROM: z.ZodDefault<z.ZodString>;
 }, z.core.$strip>;
 export type ServerEnv = z.infer<typeof EnvSchema>;
 export declare function loadEnv(): ServerEnv;
