@@ -1,0 +1,271 @@
+import type { PlaybackStateDTO } from "@watchparty/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+declare global {
+  interface Window {
+    YT?: {
+      Player: new (
+        el: HTMLElement | string,
+        opts: {
+          width?: string | number;
+          height?: string | number;
+          videoId?: string;
+          playerVars?: Record<string, number | string>;
+          events?: {
+            onReady?: (ev: { target: YTPlayer }) => void;
+            onStateChange?: (ev: { data: number; target: YTPlayer }) => void;
+            onError?: (ev: { data: number }) => void;
+          };
+        },
+      ) => YTPlayer;
+      PlayerState?: {
+        PLAYING: number;
+        PAUSED: number;
+        ENDED: number;
+        BUFFERING: number;
+      };
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+export interface YTPlayer {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  loadVideoById: (videoId: string, startSeconds?: number) => void;
+  getCurrentTime: () => number;
+  getPlayerState: () => number;
+  destroy: () => void;
+}
+
+function loadYouTubeIframeApi(): Promise<void> {
+  if (window.YT?.Player) return Promise.resolve();
+  return new Promise((resolve) => {
+    const existing = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      resolve();
+    };
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(script);
+    }
+  });
+}
+
+export function YouTubePlayer(props: {
+  playback: PlaybackStateDTO | null;
+  clockOffsetMs: number;
+  canControl: boolean;
+  onLocalPlay: (time: number) => void;
+  onLocalPause: (time: number) => void;
+  onLocalSeek: (time: number) => void;
+  onTimeRef?: (getter: () => number) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
+  const playerReadyRef = useRef(false);
+  const currentVideoRef = useRef<string>("");
+  const isApplyingRemoteRef = useRef(false);
+  const canControlRef = useRef(props.canControl);
+  canControlRef.current = props.canControl;
+  const latestPlaybackRef = useRef(props.playback);
+  latestPlaybackRef.current = props.playback;
+  const clockOffsetRef = useRef(props.clockOffsetMs);
+  clockOffsetRef.current = props.clockOffsetMs;
+  const lastPolledTimeRef = useRef<{ time: number; atMs: number } | null>(null);
+  const [ytError, setYtError] = useState<string | null>(null);
+
+  const applyPlaybackState = useCallback(
+    (player: YTPlayer, state: PlaybackStateDTO, clockOffsetMs: number) => {
+      if (!state.videoId) return;
+      setYtError(null);
+
+      const targetTime =
+        state.playState === "PLAYING"
+          ? state.baseTimeSec +
+            (Math.max(0, Date.now() + clockOffsetMs - state.serverTimestampMs) / 1000) *
+              state.playbackRate
+          : state.baseTimeSec;
+
+      isApplyingRemoteRef.current = true;
+      try {
+        if (currentVideoRef.current !== state.videoId) {
+          currentVideoRef.current = state.videoId;
+          player.loadVideoById(state.videoId, Math.max(0, targetTime));
+        } else {
+          const localTime = player.getCurrentTime?.() ?? 0;
+          if (Math.abs(localTime - targetTime) >= 0.8) {
+            player.seekTo(Math.max(0, targetTime), true);
+          }
+        }
+
+        if (state.playState === "PLAYING") {
+          player.playVideo();
+        } else if (state.playState === "PAUSED") {
+          player.pauseVideo();
+        }
+      } finally {
+        setTimeout(() => {
+          isApplyingRemoteRef.current = false;
+        }, 400);
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    void loadYouTubeIframeApi().then(() => {
+      if (!mounted || !containerRef.current || !window.YT?.Player) return;
+      const el = document.createElement("div");
+      el.style.width = "100%";
+      el.style.height = "100%";
+      containerRef.current.innerHTML = "";
+      containerRef.current.appendChild(el);
+
+      playerRef.current = new window.YT.Player(el, {
+        width: "100%",
+        height: "100%",
+        videoId: latestPlaybackRef.current?.videoId || undefined,
+        playerVars: {
+          autoplay: 0,
+          controls: props.canControl ? 1 : 0,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: (ev) => {
+            playerReadyRef.current = true;
+            props.onTimeRef?.(() => ev.target.getCurrentTime?.() ?? 0);
+            if (latestPlaybackRef.current) {
+              applyPlaybackState(ev.target, latestPlaybackRef.current, clockOffsetRef.current);
+            }
+          },
+          onStateChange: (ev) => {
+            if (isApplyingRemoteRef.current || !canControlRef.current) return;
+            const YTState = window.YT?.PlayerState;
+            if (!YTState) return;
+            const time = ev.target.getCurrentTime?.() ?? 0;
+            if (ev.data === YTState.PLAYING) {
+              props.onLocalPlay(time);
+            } else if (ev.data === YTState.PAUSED) {
+              props.onLocalPause(time);
+            }
+          },
+          onError: (ev) => {
+            if (ev.data === 101 || ev.data === 150) {
+              setYtError("This YouTube video has embedding disabled by the owner. Try another video.");
+            } else if (ev.data === 100) {
+              setYtError("YouTube video not found or private.");
+            } else {
+              setYtError(`YouTube player error (code ${ev.data}).`);
+            }
+          },
+        },
+      });
+    });
+
+    const scrubInterval = setInterval(() => {
+      const player = playerRef.current;
+      if (!player || !playerReadyRef.current || !canControlRef.current || isApplyingRemoteRef.current) {
+        return;
+      }
+      const current = player.getCurrentTime?.() ?? 0;
+      const now = Date.now();
+      const prev = lastPolledTimeRef.current;
+      lastPolledTimeRef.current = { time: current, atMs: now };
+      if (!prev) return;
+
+      const elapsedSec = (now - prev.atMs) / 1000;
+      const expectedMaxDelta = Math.max(2.0, elapsedSec * 2.5);
+      if (Math.abs(current - prev.time) > expectedMaxDelta) {
+        props.onLocalSeek(current);
+      }
+    }, 500);
+
+    return () => {
+      mounted = false;
+      clearInterval(scrubInterval);
+      playerReadyRef.current = false;
+      playerRef.current?.destroy();
+      playerRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Apply authoritative server playback state with drift compensation
+  useEffect(() => {
+    const player = playerRef.current;
+    const state = props.playback;
+    if (!player || !playerReadyRef.current || !state) return;
+    applyPlaybackState(player, state, props.clockOffsetMs);
+  }, [props.playback, props.clockOffsetMs, applyPlaybackState]);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "100%",
+        aspectRatio: "16 / 9",
+        overflow: "hidden",
+        borderRadius: 12,
+        background: "#000",
+        border: "1px solid #1e293b",
+      }}
+    >
+      <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      {!props.canControl && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 10,
+            cursor: "not-allowed",
+            background: "transparent",
+          }}
+          title="Playback is controlled by the Host and Moderators"
+        />
+      )}
+      {!props.playback?.videoId && (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#94a3b8",
+            fontSize: 14,
+            pointerEvents: "none",
+          }}
+        >
+          Waiting for Host or Moderator to load a YouTube video...
+        </div>
+      )}
+      {ytError && (
+        <div
+          style={{
+            position: "absolute",
+            bottom: 12,
+            left: 12,
+            right: 12,
+            zIndex: 20,
+            padding: "8px 12px",
+            borderRadius: 8,
+            background: "rgba(127, 29, 29, 0.9)",
+            color: "#fecaca",
+            fontSize: 13,
+          }}
+        >
+          {ytError}
+        </div>
+      )}
+    </div>
+  );
+}

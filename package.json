@@ -1,0 +1,26 @@
+{
+  "name": "youtube-watch-party",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:shared": "npm --workspace=@watchparty/shared run build",
+    "build:server": "npm --workspace=@watchparty/server run build",
+    "build:worker": "npm --workspace=@watchparty/worker run build",
+    "build:web": "npm --workspace=@watchparty/web run build",
+    "build": "npm run build:shared && npm run build:server && npm run build:worker && npm run build:web",
+    "dev:server": "npm --workspace=@watchparty/server run dev",
+    "dev:worker": "npm --workspace=@watchparty/worker run dev",
+    "dev:web": "npm --workspace=@watchparty/web run dev",
+    "db:migrate": "npm --workspace=@watchparty/server run db:migrate",
+    "typecheck": "npm --workspace=@watchparty/shared run typecheck && npm --workspace=@watchparty/server run typecheck && npm --workspace=@watchparty/worker run typecheck && npm --workspace=@watchparty/web run typecheck",
+    "test": "npm --workspace=@watchparty/server run test && npm --workspace=@watchparty/worker run test"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "tsx": "^4.19.3"
+  }
+}
