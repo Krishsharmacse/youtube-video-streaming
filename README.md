@@ -2,6 +2,9 @@
 
 A real-time, room-based YouTube Watch Party platform built with **React + TypeScript + Vite**, **Node.js + Express + Socket.IO**, **BullMQ + Redis**, and **PostgreSQL**.
 
+- **Live Frontend (Vercel)**: https://youtube-watch-party-ivory.vercel.app/
+- **Live Backend API / WebSocket (Render)**: https://youtube-video-streaming.onrender.com
+
 ## Key Features
 - **Real-Time YouTube Synchronization**: Play, pause, seek, native timeline scrub, `-10s`/`+10s` skip, playback speed (`0.5x`–`2x`), keyboard shortcuts (`Space`/`K`, `J`/`ArrowLeft`, `L`/`ArrowRight`), and video changes synced across all participants with clock-offset estimation and `0.8s` drift compensation.
 - **Premium Streaming & Social UI**:
