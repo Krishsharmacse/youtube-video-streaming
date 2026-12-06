@@ -4,8 +4,19 @@ export class PostgresClient {
   public readonly pool: Pool;
 
   constructor(connectionString: string) {
+    const needsSsl =
+      connectionString.includes("sslmode=require") || connectionString.includes("supabase.com");
+    let finalUrl = connectionString;
+    let ssl: { rejectUnauthorized: boolean } | undefined;
+    if (needsSsl) {
+      const url = new URL(connectionString);
+      url.searchParams.delete("sslmode");
+      finalUrl = url.toString();
+      ssl = { rejectUnauthorized: false };
+    }
     this.pool = new Pool({
-      connectionString,
+      connectionString: finalUrl,
+      ssl,
       max: 20,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,

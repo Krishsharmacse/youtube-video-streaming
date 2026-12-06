@@ -8,8 +8,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 dotenv.config();
 
+function buildPgConfig(connectionString: string) {
+  const needsSsl =
+    connectionString.includes("sslmode=require") || connectionString.includes("supabase.com");
+  if (!needsSsl) return { connectionString };
+  const url = new URL(connectionString);
+  url.searchParams.delete("sslmode");
+  return { connectionString: url.toString(), ssl: { rejectUnauthorized: false } };
+}
+
 async function ensureDatabaseExists(databaseUrl: string): Promise<void> {
-  const client = new Client({ connectionString: databaseUrl });
+  const pgConfig = buildPgConfig(databaseUrl);
+  const client = new Client(pgConfig);
   try {
     await client.connect();
     await client.end();
@@ -26,7 +36,8 @@ async function ensureDatabaseExists(databaseUrl: string): Promise<void> {
     }
 
     url.pathname = "/postgres";
-    const adminClient = new Client({ connectionString: url.toString() });
+    url.searchParams.delete("sslmode");
+    const adminClient = new Client({ connectionString: url.toString(), ssl: pgConfig.ssl });
     await adminClient.connect();
     try {
       await adminClient.query(`CREATE DATABASE "${targetDb}"`);
@@ -43,7 +54,7 @@ async function runMigrations(): Promise<void> {
 
   await ensureDatabaseExists(databaseUrl);
 
-  const client = new Client({ connectionString: databaseUrl });
+  const client = new Client(buildPgConfig(databaseUrl));
   await client.connect();
 
   try {

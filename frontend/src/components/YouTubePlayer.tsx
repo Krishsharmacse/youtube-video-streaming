@@ -155,7 +155,9 @@ export function YouTubePlayer(props: {
       playerRef.current = new window.YT.Player(el, {
         width: "100%",
         height: "100%",
-        videoId: latestPlaybackRef.current?.videoId || undefined,
+        ...(latestPlaybackRef.current?.videoId
+          ? { videoId: latestPlaybackRef.current.videoId }
+          : {}),
         playerVars: {
           autoplay: 0,
           controls: props.canControl ? 1 : 0,

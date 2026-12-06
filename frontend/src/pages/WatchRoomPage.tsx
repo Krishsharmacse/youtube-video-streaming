@@ -8,6 +8,14 @@ import { YouTubePlayer } from "../components/YouTubePlayer.tsx";
 import { useWatchPartySocket } from "../hooks/useWatchPartySocket.ts";
 import type { ActiveSession } from "./HomePage.tsx";
 
+const RECOMMENDED_VIDEOS = [
+  { id: "usSA3mPzOJY", title: "Track 1", tag: "Music" },
+  { id: "cYOB941gyXI", title: "Track 2", tag: "Music" },
+  { id: "aqvpd3MYuJE", title: "Track 3", tag: "Music" },
+  { id: "vDliUg9gGdA", title: "Track 4", tag: "Music" },
+  { id: "284Ov7ysmfA", title: "Track 5", tag: "Music" },
+];
+
 export function WatchRoomPage(props: {
   session: ActiveSession;
   onExit: () => void;
@@ -272,6 +280,62 @@ export function WatchRoomPage(props: {
                   <Video size={14} /> Load
                 </button>
               </form>
+              </div>
+            </div>
+          )}
+
+          {canControl && (
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>Quick Pick — Click a Video to Play</div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                {RECOMMENDED_VIDEOS.map((vid) => {
+                  const active = wp.playback?.videoId === vid.id;
+                  return (
+                    <button
+                      key={vid.id}
+                      type="button"
+                      onClick={() => void wp.changeVideo(vid.id)}
+                      style={{
+                        textAlign: "left",
+                        padding: 0,
+                        borderRadius: 10,
+                        overflow: "hidden",
+                        border: active ? "2px solid #ef4444" : "1px solid #1e293b",
+                        background: "#0b1220",
+                        color: "#f8fafc",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <img
+                        src={`https://i.ytimg.com/vi/${vid.id}/hqdefault.jpg`}
+                        alt={vid.title}
+                        style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block" }}
+                      />
+                      <div style={{ padding: "8px 10px" }}>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            lineHeight: 1.3,
+                            display: "-webkit-box",
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: "vertical",
+                            overflow: "hidden",
+                          }}
+                        >
+                          {vid.title}
+                        </div>
+                        <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 4 }}>{vid.tag}</div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

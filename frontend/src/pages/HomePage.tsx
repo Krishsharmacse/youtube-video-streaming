@@ -201,10 +201,10 @@ export function HomePage(props: {
             <input
               className="input"
               placeholder="6-digit code from email"
-              maxLength={6}
+              inputMode="numeric"
               required
               value={otp}
-              onChange={(e) => setOtp(e.target.value)}
+              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
             />
             <div style={{ display: "flex", gap: 8 }}>
               <button

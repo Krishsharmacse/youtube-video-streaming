@@ -10,8 +10,19 @@ import { createStatePersistenceWorker } from "./workers/StatePersistenceWorker.j
 
 async function main(): Promise<void> {
   const env = loadWorkerEnv();
+  const needsSsl =
+    env.DATABASE_URL.includes("sslmode=require") || env.DATABASE_URL.includes("supabase.com");
+  let finalDbUrl = env.DATABASE_URL;
+  let ssl: { rejectUnauthorized: boolean } | undefined;
+  if (needsSsl) {
+    const url = new URL(env.DATABASE_URL);
+    url.searchParams.delete("sslmode");
+    finalDbUrl = url.toString();
+    ssl = { rejectUnauthorized: false };
+  }
   const pg = new Pool({
-    connectionString: env.DATABASE_URL,
+    connectionString: finalDbUrl,
+    ssl,
     max: 15,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,

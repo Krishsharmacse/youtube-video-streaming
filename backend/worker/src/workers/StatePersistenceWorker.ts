@@ -47,6 +47,12 @@ export async function processPersistenceJob(
 
     case "SYNC_PARTICIPANT_STATUS": {
       await pg.query(
+        `INSERT INTO users (id, username, is_guest)
+         VALUES ($1, 'User', TRUE)
+         ON CONFLICT (id) DO NOTHING`,
+        [jobData.userId],
+      );
+      await pg.query(
         `INSERT INTO room_participants (room_id, user_id, role, status, joined_at, left_at)
          VALUES ($1, $2, $3::room_role, $4::participant_status, $5::timestamptz, CASE WHEN $4::text = 'ACTIVE' THEN NULL ELSE $5::timestamptz END)
          ON CONFLICT (room_id, user_id) DO UPDATE SET
