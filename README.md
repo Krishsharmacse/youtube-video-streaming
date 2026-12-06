@@ -3,17 +3,19 @@
 A real-time, room-based YouTube Watch Party platform built with **React + TypeScript + Vite**, **Node.js + Express + Socket.IO**, **BullMQ + Redis**, and **PostgreSQL**.
 
 ## Key Features
-- **Real-Time YouTube Synchronization**: Play, pause, seek, native timeline scrub, `-10s`/`+10s` skip, and video changes synced across all participants with clock-offset estimation and `0.8s` drift compensation.
+- **Real-Time YouTube Synchronization**: Play, pause, seek, native timeline scrub, `-10s`/`+10s` skip, playback speed (`0.5x`–`2x`), keyboard shortcuts (`Space`/`K`, `J`/`ArrowLeft`, `L`/`ArrowRight`), and video changes synced across all participants with clock-offset estimation and `0.8s` drift compensation.
+- **Premium Streaming & Social UI**:
+  - Midnight charcoal + electric indigo theme with 70/30 desktop split and responsive mobile Chat/Participants tabs.
+  - Custom fullscreen mode for all roles, interactive progress slider with remaining time, local volume/mute, Quick Pick video shelf, Discord-style chat with emoji picker & reactions, and toast/confirmation dialogs.
 - **Role-Based Access Control (RBAC)**:
   - `HOST`: Full playback control, assign roles (`MODERATOR`, `PARTICIPANT`, `VIEWER`), remove/ban participants, transfer Host, approve/reject change requests.
   - `MODERATOR`: Playback control and approve/reject participant requests.
   - `PARTICIPANT` / `VIEWER`: Watch in sync (controls locked) and submit change requests (`PLAY`, `PAUSE`, `SEEK`, `CHANGE_VIDEO`) to the Approval Inbox.
 - **Authentication & 2FA**:
-  - **Register & Login** with `scrypt` password hashing, **Nodemailer 2FA Email OTP** (5-minute Redis TTL; logs to console in dev when SMTP is not configured), and **JWT** sessions.
+  - **Register & Login** with `scrypt` password hashing, **Nodemailer 2FA Email OTP** (5-minute Redis TTL; logs to console in dev when SMTP is not configured), `✓ Verified` badge, and **JWT** sessions.
   - **Guest Sign-In** option for quick room joining.
-- **Chat & Reactions**: Live room chat (batched to PostgreSQL via BullMQ) and real-time emoji reactions.
 - **Rate Limiting & Concurrency Control**:
-  - Atomic Redis Lua **Token Bucket** rate limiter on both WebSocket events (`15 / 5s` per socket) and HTTP auth/room endpoints (`5–10 / 60s`).
+  - Atomic Redis Lua **Token Bucket** rate limiter keyed by `ip:deviceId` (+ `userId` when authenticated) on both WebSocket events (`15 / 5s`) and HTTP auth/room endpoints (`5–10 / 60s`).
   - Atomic Redis Lua monotonic `version` increments (`UPDATE_PLAYBACK_LUA`) + PostgreSQL optimistic version guards (`WHERE playback_state.version < EXCLUDED.version`).
 - **Horizontal Scalability**: Stateless Socket.IO gateway nodes with `@socket.io/redis-adapter`, Redis Pub/Sub, PostgreSQL connection pooling, and Nginx `ip_hash` load balancing (`nginx.conf` + `docker-compose.scale.yml`).
 
@@ -25,18 +27,19 @@ A real-time, room-based YouTube Watch Party platform built with **React + TypeSc
 web3task/
 ├── frontend/                     # React + TypeScript + Vite client
 │   ├── src/
-│   │   ├── components/           # YouTubePlayer, ParticipantList, ApprovalInbox, ChatPanel
+│   │   ├── components/           # TopNavigation, YouTubePlayer, VideoPlayerControls, ParticipantList, ChatPanel, ApprovalInbox, InviteDialog, LeaveRoomDialog, ToastProvider
 │   │   ├── hooks/                # useWatchPartySocket (Socket.IO + clock sync)
-│   │   ├── lib/                  # REST API client
-│   │   └── pages/                # HomePage (Login/2FA/Register/Guest), WatchRoomPage
+│   │   ├── lib/                  # REST API client + device ID
+│   │   ├── pages/                # HomePage (Login/Register/2FA/Guest), WatchRoomPage
+│   │   └── styles.css            # Midnight charcoal + electric indigo design system
 │   ├── package.json
 │   └── vite.config.ts
 ├── backend/
 │   ├── server/                   # Express + Socket.IO Gateway & Domain Services
 │   │   └── src/
 │   │       ├── auth/             # TokenService (JWT)
-│   │       ├── config/           # Zod-validated env config
-│   │       ├── db/               # PostgresClient, Redis clients + Lua scripts, migrate.ts
+│   │       ├── config/           # Zod-validated env config (supports SMTP_PASS & SMTP_PASSWORD)
+│   │       ├── db/               # PostgresClient (SSL-ready), Redis clients + Lua scripts, migrate.ts
 │   │       ├── domain/           # OOP classes: Room, Participant, PlaybackState, RoomManager
 │   │       ├── queues/           # QueueProducer (BullMQ)
 │   │       ├── routes/           # REST API (/api/auth/*, /api/rooms/*, /healthz, /readyz)
@@ -50,7 +53,8 @@ web3task/
 │       └── migrations/           # 001_init.sql
 ├── packages/
 │   └── shared/                   # Shared Zod schemas, RBAC helpers, WS events, Queue types, Redis keys
-├── architecture.md               # Detailed architecture, diagrams, and schemas
+├── markdownfiles/                # CONCURRENCY.md, SUMMARY.md
+├── architecture.md               # System architecture, diagrams, and schemas
 ├── docker-compose.yml            # Local Postgres + Redis
 ├── docker-compose.scale.yml      # Multi-instance scaled cluster + Nginx LB
 ├── nginx.conf                    # Sticky-session WebSocket load balancer
@@ -63,11 +67,11 @@ web3task/
 
 ### 1. Prerequisites
 - **Node.js 20+**
-- **PostgreSQL 14+**
-- **Redis 7+** (or WSL2 `redis-server` / Docker)
+- **PostgreSQL 14+** (or Supabase)
+- **Redis 7+** (or Upstash / WSL2 `redis-server`)
 
 ### 2. Configure Environment
-Copy `.env.example` to `.env` and set your PostgreSQL password and Redis URL:
+Copy `.env.example` to `.env` and set your PostgreSQL, Redis, and optional SMTP credentials:
 ```env
 DATABASE_URL=postgresql://postgres:<YOUR_PASSWORD>@localhost:5432/watchparty
 REDIS_URL=redis://127.0.0.1:6379
@@ -102,4 +106,4 @@ Open `http://localhost:5173`.
 
 ## Production / Horizontal Scaling
 - **Multi-instance Docker**: `docker compose -f docker-compose.scale.yml up -d` (runs `nginx` load balancer on port `4000` across `server-1`, `server-2`, `worker`, `postgres`, and `redis`).
-- **Cloud Deployment**: Deploy `frontend/` to Vercel/Netlify (`VITE_API_URL`, `VITE_WS_URL`) and `backend/server` + `backend/worker` to Render or Railway with managed PostgreSQL and Redis.
+- **Cloud Deployment**: Deploy `frontend/` to Vercel (`VITE_API_URL`, `VITE_WS_URL`) and `backend/server` + `backend/worker` to Render or Railway with Supabase PostgreSQL and Upstash Redis.
