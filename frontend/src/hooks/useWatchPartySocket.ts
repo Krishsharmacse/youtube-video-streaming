@@ -213,6 +213,7 @@ export function useWatchPartySocket(params: {
     play: (time?: number) => emitRoomEvent(WS_EVENTS.PLAY, (rid) => ({ roomId: rid, time })),
     pause: (time: number) => emitRoomEvent(WS_EVENTS.PAUSE, (rid) => ({ roomId: rid, time })),
     seek: (time: number) => emitRoomEvent(WS_EVENTS.SEEK, (rid) => ({ roomId: rid, time })),
+    setSpeed: (rate: number) => emitRoomEvent(WS_EVENTS.SET_SPEED, (rid) => ({ roomId: rid, rate })),
     changeVideo: (videoId: string) =>
       emitRoomEvent(WS_EVENTS.CHANGE_VIDEO, (rid) => ({ roomId: rid, videoId })),
     assignRole: (userId: string, role: AssignableRole) =>

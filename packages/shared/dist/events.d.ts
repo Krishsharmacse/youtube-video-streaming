@@ -25,6 +25,10 @@ export declare const SeekPayloadSchema: z.ZodObject<{
     roomId: z.ZodString;
     time: z.ZodNumber;
 }, z.core.$strip>;
+export declare const SetSpeedPayloadSchema: z.ZodObject<{
+    roomId: z.ZodString;
+    rate: z.ZodNumber;
+}, z.core.$strip>;
 export declare const ChangeVideoPayloadSchema: z.ZodObject<{
     roomId: z.ZodString;
     videoId: z.ZodString;
@@ -145,6 +149,7 @@ export declare const WS_EVENTS: {
     readonly PLAY: "play";
     readonly PAUSE: "pause";
     readonly SEEK: "seek";
+    readonly SET_SPEED: "set_speed";
     readonly CHANGE_VIDEO: "change_video";
     readonly ASSIGN_ROLE: "assign_role";
     readonly REMOVE_PARTICIPANT: "remove_participant";

@@ -1,4 +1,5 @@
 import type { PlaybackStateDTO } from "@watchparty/shared";
+import { Maximize2, Minimize2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 declare global {
@@ -34,6 +35,7 @@ export interface YTPlayer {
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   loadVideoById: (videoId: string, startSeconds?: number) => void;
+  setPlaybackRate: (suggestedRate: number) => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   getPlayerState: () => number;
@@ -67,6 +69,7 @@ export function YouTubePlayer(props: {
   onTimeRef?: (getter: () => number) => void;
   onProgress?: (currentSec: number, durationSec: number) => void;
 }) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayer | null>(null);
   const playerReadyRef = useRef(false);
@@ -80,6 +83,25 @@ export function YouTubePlayer(props: {
   clockOffsetRef.current = props.clockOffsetMs;
   const lastPolledTimeRef = useRef<{ time: number; atMs: number } | null>(null);
   const [ytError, setYtError] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(document.fullscreenElement === wrapperRef.current);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    if (document.fullscreenElement === el) {
+      void document.exitFullscreen();
+    } else {
+      void el.requestFullscreen();
+    }
+  };
 
   const applyPlaybackState = useCallback(
     (player: YTPlayer, state: PlaybackStateDTO, clockOffsetMs: number) => {
@@ -110,6 +132,7 @@ export function YouTubePlayer(props: {
         } else if (state.playState === "PAUSED") {
           player.pauseVideo();
         }
+        player.setPlaybackRate?.(state.playbackRate || 1);
       } finally {
         setTimeout(() => {
           isApplyingRemoteRef.current = false;
@@ -221,17 +244,43 @@ export function YouTubePlayer(props: {
 
   return (
     <div
+      ref={wrapperRef}
       style={{
         position: "relative",
         width: "100%",
         aspectRatio: "16 / 9",
         overflow: "hidden",
-        borderRadius: 12,
+        borderRadius: isFullscreen ? 0 : 12,
         background: "#000",
-        border: "1px solid #1e293b",
+        border: isFullscreen ? "none" : "1px solid #1e293b",
       }}
     >
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        title={isFullscreen ? "Exit Fullscreen" : "Watch in Fullscreen"}
+        style={{
+          position: "absolute",
+          top: 12,
+          right: 12,
+          zIndex: 25,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "6px 10px",
+          borderRadius: 8,
+          border: "1px solid rgba(148, 163, 184, 0.35)",
+          background: "rgba(15, 23, 42, 0.78)",
+          color: "#f8fafc",
+          fontSize: 12,
+          fontWeight: 500,
+          cursor: "pointer",
+        }}
+      >
+        {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+        <span>{isFullscreen ? "Exit Fullscreen" : "Fullscreen"}</span>
+      </button>
       {!props.canControl && (
         <div
           style={{

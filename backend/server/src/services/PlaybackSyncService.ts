@@ -85,6 +85,29 @@ export class PlaybackSyncService {
     });
   }
 
+  public async setSpeed(
+    roomId: string,
+    actorUserId: string,
+    rate: number,
+  ): Promise<PlaybackStateDTO> {
+    const room = await this.roomManager.loadRoom(roomId);
+    const actor = room.requireParticipant(actorUserId);
+    await this.acl.assertPlaybackControl(roomId, actor);
+
+    const nowMs = Date.now();
+    const currentEffectiveTime = room.playback.computeEffectiveTime(nowMs);
+
+    return this.commitPlaybackMutation({
+      roomId,
+      videoId: "__KEEP__",
+      playState: room.playback.playState,
+      baseTimeSec: currentEffectiveTime,
+      playbackRate: rate,
+      serverTimestampMs: nowMs,
+      updatedBy: actorUserId,
+    });
+  }
+
   public async changeVideo(
     roomId: string,
     actorUserId: string,

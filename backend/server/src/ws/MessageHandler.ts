@@ -14,6 +14,7 @@ import {
   RequestChangePayloadSchema,
   ReviewRequestPayloadSchema,
   SeekPayloadSchema,
+  SetSpeedPayloadSchema,
   TransferHostPayloadSchema,
   WS_EVENTS,
 } from "@watchparty/shared";
@@ -68,6 +69,9 @@ export class MessageHandler {
     );
     socket.on(WS_EVENTS.SEEK, (raw, ack) =>
       this.guard(socket, ack, true, () => this.handleSeek(socket, raw)),
+    );
+    socket.on(WS_EVENTS.SET_SPEED, (raw, ack) =>
+      this.guard(socket, ack, true, () => this.handleSetSpeed(socket, raw)),
     );
     socket.on(WS_EVENTS.CHANGE_VIDEO, (raw, ack) =>
       this.guard(socket, ack, true, () => this.handleChangeVideo(socket, raw)),
@@ -162,6 +166,13 @@ export class MessageHandler {
   private async handleSeek(socket: WatchPartySocket, raw: unknown) {
     const payload = this.parse(SeekPayloadSchema, raw);
     const state = await this.playbackSync.seek(payload.roomId, socket.data.userId, payload.time);
+    this.io.to(payload.roomId).emit(WS_EVENTS.SYNC_STATE, state);
+    return state;
+  }
+
+  private async handleSetSpeed(socket: WatchPartySocket, raw: unknown) {
+    const payload = this.parse(SetSpeedPayloadSchema, raw);
+    const state = await this.playbackSync.setSpeed(payload.roomId, socket.data.userId, payload.rate);
     this.io.to(payload.roomId).emit(WS_EVENTS.SYNC_STATE, state);
     return state;
   }

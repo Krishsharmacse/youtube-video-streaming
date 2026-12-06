@@ -56,6 +56,10 @@ export const SeekPayloadSchema = z.object({
     roomId: RoomIdSchema,
     time: z.number().min(0).max(86400),
 });
+export const SetSpeedPayloadSchema = z.object({
+    roomId: RoomIdSchema,
+    rate: z.number().min(0.25).max(2),
+});
 export const ChangeVideoPayloadSchema = z.object({
     roomId: RoomIdSchema,
     videoId: z.string().trim().min(1),
@@ -104,6 +108,7 @@ export const WS_EVENTS = {
     PLAY: "play",
     PAUSE: "pause",
     SEEK: "seek",
+    SET_SPEED: "set_speed",
     CHANGE_VIDEO: "change_video",
     ASSIGN_ROLE: "assign_role",
     REMOVE_PARTICIPANT: "remove_participant",

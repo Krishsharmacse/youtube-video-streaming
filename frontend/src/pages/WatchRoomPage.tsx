@@ -1,6 +1,6 @@
 import { canControlPlayback } from "@watchparty/shared";
 import { Copy, LogOut, Pause, Play, RotateCcw, RotateCw, SkipForward, Video } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApprovalInbox } from "../components/ApprovalInbox.tsx";
 import { ChatPanel } from "../components/ChatPanel.tsx";
 import { ParticipantList } from "../components/ParticipantList.tsx";
@@ -34,6 +34,32 @@ export function WatchRoomPage(props: {
   };
 
   const canControl = canControlPlayback(wp.selfRole);
+
+  useEffect(() => {
+    if (!canControl) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "ArrowLeft" || e.key === "j" || e.key === "J") {
+        e.preventDefault();
+        void wp.seek(Math.max(0, getTimeRef.current() - 10));
+      } else if (e.key === "ArrowRight" || e.key === "l" || e.key === "L") {
+        e.preventDefault();
+        void wp.seek(getTimeRef.current() + 10);
+      } else if (e.key === " " || e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        const t = getTimeRef.current();
+        if (wp.playback?.playState === "PLAYING") {
+          void wp.pause(t);
+        } else {
+          void wp.play(t);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canControl, wp]);
 
   if (wp.kickedReason) {
     return (
@@ -188,6 +214,21 @@ export function WatchRoomPage(props: {
               >
                 +10s <RotateCw size={14} />
               </button>
+
+              <select
+                className="input"
+                style={{ width: "auto", padding: "7px 10px", fontSize: 13 }}
+                value={wp.playback?.playbackRate ?? 1}
+                onChange={(e) => void wp.setSpeed(Number(e.target.value))}
+                title="Playback Speed"
+              >
+                <option value={0.5}>0.5x</option>
+                <option value={0.75}>0.75x</option>
+                <option value={1}>1x</option>
+                <option value={1.25}>1.25x</option>
+                <option value={1.5}>1.5x</option>
+                <option value={2}>2x</option>
+              </select>
 
               <form
                 onSubmit={(e) => {
