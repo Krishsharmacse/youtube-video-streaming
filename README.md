@@ -107,6 +107,9 @@ Open `http://localhost:5173`.
 - `npm test` — Run unit tests for `server` and `worker`.
 - `npm run db:migrate` — Apply SQL migrations in `backend/db/migrations/`.
 
-## Production / Horizontal Scaling
-- **Multi-instance Docker**: `docker compose -f docker-compose.scale.yml up -d` (runs `nginx` load balancer on port `4000` across `server-1`, `server-2`, `worker`, `postgres`, and `redis`).
-- **Cloud Deployment**: Deploy `frontend/` to Vercel (`VITE_API_URL`, `VITE_WS_URL`) and `backend/server` + `backend/worker` to Render or Railway with Supabase PostgreSQL and Upstash Redis.
+## Production & Cloud Infrastructure
+- **Frontend (Vercel)**: `frontend/` deployed at https://youtube-watch-party-ivory.vercel.app/ (`VITE_API_URL`, `VITE_WS_URL`).
+- **Backend (Docker on Render)**: `Dockerfile` builds and runs `backend/server` (and `backend/worker`) at https://youtube-video-streaming.onrender.com.
+- **Database (Supabase)**: Managed PostgreSQL (`DATABASE_URL` with SSL) storing users, rooms, participants, playback state, approval requests, chat messages, and audit logs.
+- **Cache, Pub/Sub & Queues (Upstash)**: Managed TLS Redis (`REDIS_URL`) powering hot room state, atomic Lua playback/rate-limit scripts, `@socket.io/redis-adapter`, and BullMQ queues.
+- **Multi-instance Docker (Local/Self-Hosted)**: `docker compose -f docker-compose.scale.yml up -d` (runs `nginx` load balancer on port `4000` across `server-1`, `server-2`, `worker`, `postgres`, and `redis`).
