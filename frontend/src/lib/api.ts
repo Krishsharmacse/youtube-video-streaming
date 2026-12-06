@@ -20,9 +20,25 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
-  const data = (await res.json()) as T & { error?: { message?: string } };
+  const text = await res.text();
+  let data: (T & { error?: { message?: string } }) | null = null;
+  if (text) {
+    try {
+      data = JSON.parse(text) as T & { error?: { message?: string } };
+    } catch {
+      data = null;
+    }
+  }
   if (!res.ok) {
-    throw new Error(data.error?.message ?? `Request failed (${res.status})`);
+    throw new Error(
+      data?.error?.message ??
+        (res.status >= 502
+          ? `Backend server unreachable (HTTP ${res.status}). Make sure npm run dev:server is running.`
+          : `Request failed (${res.status})`),
+    );
+  }
+  if (!data) {
+    throw new Error("Empty response from server");
   }
   return data;
 }

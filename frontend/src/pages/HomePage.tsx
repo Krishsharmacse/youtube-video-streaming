@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck, Tv } from "lucide-react";
+import { ArrowRight, CheckCircle2, LogOut, Play, ShieldCheck, Sparkles, Tv } from "lucide-react";
 import { useState } from "react";
 import {
   type AuthResponse,
@@ -40,7 +40,7 @@ export function HomePage(props: {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
-  const [videoUrl, setVideoUrl] = useState("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  const [videoUrl, setVideoUrl] = useState("https://www.youtube.com/watch?v=usSA3mPzOJY");
   const [joinCode, setJoinCode] = useState(props.initialRoomCode ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,244 +146,324 @@ export function HomePage(props: {
   }
 
   return (
-    <div style={{ maxWidth: 900, margin: "48px auto", padding: "0 16px" }}>
-      <div style={{ textAlign: "center", marginBottom: 32 }}>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-          <Tv size={30} color="#ef4444" />
-          <h1 style={{ margin: 0, fontSize: 28 }}>YouTube Watch Party</h1>
-        </div>
-        <p style={{ margin: 0, color: "#94a3b8", fontSize: 14 }}>
-          Watch YouTube together in real time with role-based controls and approval workflows.
-        </p>
-      </div>
-
-      {error && (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      {/* Top Brand Bar */}
+      <nav
+        style={{
+          borderBottom: "1px solid var(--border-subtle)",
+          background: "rgba(9, 9, 11, 0.7)",
+          backdropFilter: "blur(12px)",
+        }}
+      >
         <div
-          className="card"
           style={{
-            marginBottom: 16,
-            borderColor: "#b91c1c",
-            background: "rgba(127, 29, 29, 0.35)",
-            color: "#fecaca",
-            fontSize: 13,
+            maxWidth: 1120,
+            margin: "0 auto",
+            padding: "14px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
           }}
         >
-          {error}
-        </div>
-      )}
-
-      {infoMsg && (
-        <div
-          className="card"
-          style={{
-            marginBottom: 16,
-            borderColor: "#1d4ed8",
-            background: "rgba(30, 58, 138, 0.35)",
-            color: "#bfdbfe",
-            fontSize: 13,
-          }}
-        >
-          {infoMsg}
-        </div>
-      )}
-
-      {!auth ? (
-        challengeId ? (
-          <form
-            className="card"
-            onSubmit={handleVerify2FA}
-            style={{ maxWidth: 440, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
-              <ShieldCheck size={18} color="#3b82f6" />
-              <span>Enter 2FA Verification Code</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: "linear-gradient(135deg, #6366f1 0%, #a855f7 100%)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxShadow: "0 4px 14px rgba(99, 102, 241, 0.35)",
+              }}
+            >
+              <Tv size={18} color="#fff" />
             </div>
-            <input
-              className="input"
-              placeholder="6-digit code from email"
-              inputMode="numeric"
-              required
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            />
-            <div style={{ display: "flex", gap: 8 }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setChallengeId(null);
-                  setOtp("");
-                }}
-              >
-                Back
-              </button>
-              <button className="btn btn-primary" style={{ flex: 1 }} type="submit" disabled={loading}>
-                {loading ? "Verifying..." : "Verify & Login"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <form
-            className="card"
-            onSubmit={handleAuthSubmit}
-            style={{ maxWidth: 460, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}
-          >
-            <div style={{ display: "flex", gap: 6 }}>
-              <button
-                type="button"
-                className={`btn ${authMode === "login" ? "btn-primary" : ""}`}
-                style={{ flex: 1 }}
-                onClick={() => setAuthMode("login")}
-              >
-                Login
-              </button>
-              <button
-                type="button"
-                className={`btn ${authMode === "register" ? "btn-primary" : ""}`}
-                style={{ flex: 1 }}
-                onClick={() => setAuthMode("register")}
-              >
-                Register
-              </button>
-              <button
-                type="button"
-                className={`btn ${authMode === "guest" ? "btn-primary" : ""}`}
-                style={{ flex: 1 }}
-                onClick={() => setAuthMode("guest")}
-              >
-                Guest
-              </button>
-            </div>
-
-            {(authMode === "register" || authMode === "guest") && (
-              <input
-                className="input"
-                placeholder={authMode === "guest" ? "Guest display name" : "Username"}
-                maxLength={40}
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            )}
-
-            {authMode !== "guest" && (
-              <>
-                <input
-                  className="input"
-                  type="email"
-                  placeholder="Email address"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <input
-                  className="input"
-                  type="password"
-                  placeholder="Password (min 6 chars)"
-                  minLength={6}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </>
-            )}
-
-            <button className="btn btn-primary" type="submit" disabled={loading}>
-              {loading
-                ? "Please wait..."
-                : authMode === "login"
-                  ? "Login (Send 2FA Code)"
-                  : authMode === "register"
-                    ? "Create Account"
-                    : "Continue as Guest"}
-            </button>
-          </form>
-        )
-      ) : (
-        <>
-          <div
-            className="card"
-            style={{
-              marginBottom: 16,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <div style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span>
-                Signed in as <strong>{auth.username}</strong>{" "}
-                <span style={{ color: "#94a3b8" }}>
-                  {auth.email ? `(${auth.email})` : "(Guest)"}
-                </span>
-              </span>
-              {auth.email && (
-                <span
-                  className="badge"
-                  style={{
-                    background: "rgba(22, 163, 74, 0.2)",
-                    color: "#86efac",
-                    border: "1px solid rgba(22, 163, 74, 0.45)",
-                  }}
-                >
-                  ✓ Verified
-                </span>
-              )}
-            </div>
-            <button className="btn" onClick={handleLogout}>
-              <LogOut size={14} /> Sign Out
-            </button>
+            <span style={{ fontWeight: 700, fontSize: 17, letterSpacing: "-0.02em" }}>
+              WatchParty
+            </span>
           </div>
 
+          {auth && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
+                <strong style={{ color: "var(--text-primary)" }}>{auth.username}</strong>
+              </span>
+              {auth.email && (
+                <span className="wp-badge wp-badge-verified">
+                  <CheckCircle2 size={11} /> Verified
+                </span>
+              )}
+              <button type="button" className="wp-btn" onClick={handleLogout}>
+                <LogOut size={13} /> Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+      </nav>
+
+      {/* Main Content */}
+      <main style={{ maxWidth: 1040, width: "100%", margin: "48px auto", padding: "0 20px", flex: 1 }}>
+        <div style={{ textAlign: "center", marginBottom: 36 }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "4px 12px",
+              borderRadius: 999,
+              background: "rgba(99, 102, 241, 0.14)",
+              border: "1px solid rgba(99, 102, 241, 0.3)",
+              color: "#a5b4fc",
+              fontSize: 12,
+              fontWeight: 500,
+              marginBottom: 14,
+            }}
+          >
+            <Sparkles size={13} />
+            <span>Real-Time Synchronized YouTube Streaming</span>
+          </div>
+          <h1
+            style={{
+              margin: "0 0 10px",
+              fontSize: "clamp(28px, 4vw, 40px)",
+              fontWeight: 700,
+              letterSpacing: "-0.03em",
+              lineHeight: 1.15,
+            }}
+          >
+            Watch together, perfectly in sync.
+          </h1>
+          <p style={{ margin: "0 auto", maxWidth: 540, color: "var(--text-secondary)", fontSize: 15, lineHeight: 1.5 }}>
+            Create a private theater room, invite friends, manage roles, and chat live with zero drift.
+          </p>
+        </div>
+
+        {error && (
+          <div
+            className="wp-card"
+            style={{
+              maxWidth: 480,
+              margin: "0 auto 16px",
+              padding: "11px 14px",
+              borderColor: "rgba(239, 68, 68, 0.45)",
+              background: "rgba(127, 29, 29, 0.25)",
+              color: "#fecaca",
+              fontSize: 13,
+            }}
+          >
+            {error}
+          </div>
+        )}
+
+        {infoMsg && (
+          <div
+            className="wp-card"
+            style={{
+              maxWidth: 480,
+              margin: "0 auto 16px",
+              padding: "11px 14px",
+              borderColor: "rgba(99, 102, 241, 0.45)",
+              background: "rgba(49, 46, 129, 0.28)",
+              color: "#c7d2fe",
+              fontSize: 13,
+            }}
+          >
+            {infoMsg}
+          </div>
+        )}
+
+        {!auth ? (
+          challengeId ? (
+            <form
+              className="wp-card"
+              onSubmit={handleVerify2FA}
+              style={{ maxWidth: 440, margin: "0 auto", padding: 24, display: "flex", flexDirection: "column", gap: 14 }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 16 }}>
+                <ShieldCheck size={18} color="#818cf8" />
+                <span>Enter 2FA Verification Code</span>
+              </div>
+              <input
+                className="wp-input"
+                placeholder="6-digit code from email"
+                inputMode="numeric"
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="wp-btn"
+                  onClick={() => {
+                    setChallengeId(null);
+                    setOtp("");
+                  }}
+                >
+                  Back
+                </button>
+                <button className="wp-btn wp-btn-primary" style={{ flex: 1 }} type="submit" disabled={loading}>
+                  {loading ? "Verifying..." : "Verify & Continue"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form
+              className="wp-card"
+              onSubmit={handleAuthSubmit}
+              style={{ maxWidth: 460, margin: "0 auto", padding: 24, display: "flex", flexDirection: "column", gap: 14 }}
+            >
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr 1fr",
+                  gap: 6,
+                  padding: 4,
+                  borderRadius: 10,
+                  background: "rgba(9, 9, 11, 0.7)",
+                  border: "1px solid var(--border-subtle)",
+                }}
+              >
+                {(["login", "register", "guest"] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`wp-btn ${authMode === mode ? "wp-btn-primary" : ""}`}
+                    style={{
+                      border: authMode === mode ? undefined : "none",
+                      background: authMode === mode ? undefined : "transparent",
+                    }}
+                    onClick={() => setAuthMode(mode)}
+                  >
+                    {mode === "login" ? "Login" : mode === "register" ? "Register" : "Guest"}
+                  </button>
+                ))}
+              </div>
+
+              {(authMode === "register" || authMode === "guest") && (
+                <div>
+                  <label style={{ display: "block", fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>
+                    {authMode === "guest" ? "Display Name" : "Username"}
+                  </label>
+                  <input
+                    className="wp-input"
+                    placeholder={authMode === "guest" ? "e.g. Alex" : "Choose a username"}
+                    maxLength={40}
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </div>
+              )}
+
+              {authMode !== "guest" && (
+                <>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      Email Address
+                    </label>
+                    <input
+                      className="wp-input"
+                      type="email"
+                      placeholder="you@example.com"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, color: "var(--text-secondary)", marginBottom: 6 }}>
+                      Password
+                    </label>
+                    <input
+                      className="wp-input"
+                      type="password"
+                      placeholder="Min 6 characters"
+                      minLength={6}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                </>
+              )}
+
+              <button className="wp-btn wp-btn-primary" type="submit" disabled={loading} style={{ marginTop: 4 }}>
+                {loading
+                  ? "Please wait..."
+                  : authMode === "login"
+                    ? "Login (Send 2FA Code)"
+                    : authMode === "register"
+                      ? "Create Account (Send OTP)"
+                      : "Continue as Guest"}
+                <ArrowRight size={14} />
+              </button>
+            </form>
+          )
+        ) : (
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-              gap: 16,
+              gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+              gap: 18,
             }}
           >
             <form
-              className="card"
+              className="wp-card"
               onSubmit={handleCreate}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+              style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}
             >
-              <h2 style={{ margin: 0, fontSize: 18 }}>Create a Room (Host)</h2>
+              <div>
+                <h2 style={{ margin: "0 0 4px", fontSize: 18 }}>Host a Watch Party</h2>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
+                  Start a new room and control playback for everyone.
+                </p>
+              </div>
               <input
-                className="input"
+                className="wp-input"
                 placeholder="Room title (optional)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
               <input
-                className="input"
+                className="wp-input"
                 placeholder="Initial YouTube URL or Video ID"
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
               />
-              <button className="btn btn-primary" type="submit" disabled={loading}>
-                {loading ? "Creating..." : "Create Watch Party"}
+              <button className="wp-btn wp-btn-primary" type="submit" disabled={loading}>
+                <Play size={14} />
+                <span>{loading ? "Creating..." : "Create Watch Party"}</span>
               </button>
             </form>
 
             <form
-              className="card"
+              className="wp-card"
               onSubmit={handleJoin}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+              style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}
             >
-              <h2 style={{ margin: 0, fontSize: 18 }}>Join Existing Room</h2>
+              <div>
+                <h2 style={{ margin: "0 0 4px", fontSize: 18 }}>Join Existing Room</h2>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--text-secondary)" }}>
+                  Enter a 6-character room code shared by your host.
+                </p>
+              </div>
               <input
-                className="input"
-                placeholder="Enter 6-char room code (e.g. ABC123)"
+                className="wp-input"
+                placeholder="Room code (e.g. ABC123)"
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               />
-              <button className="btn" type="submit" disabled={loading || !joinCode.trim()}>
-                {loading ? "Joining..." : "Join Watch Party"}
+              <button className="wp-btn" type="submit" disabled={loading || !joinCode.trim()}>
+                <ArrowRight size={14} />
+                <span>{loading ? "Joining..." : "Join Watch Party"}</span>
               </button>
             </form>
           </div>
-        </>
-      )}
+        )}
+      </main>
     </div>
   );
 }

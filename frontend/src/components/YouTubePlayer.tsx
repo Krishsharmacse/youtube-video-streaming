@@ -36,6 +36,9 @@ export interface YTPlayer {
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   loadVideoById: (videoId: string, startSeconds?: number) => void;
   setPlaybackRate: (suggestedRate: number) => void;
+  setVolume: (volume: number) => void;
+  mute: () => void;
+  unMute: () => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   getPlayerState: () => number;
@@ -63,11 +66,14 @@ export function YouTubePlayer(props: {
   playback: PlaybackStateDTO | null;
   clockOffsetMs: number;
   canControl: boolean;
+  volume?: number;
+  muted?: boolean;
   onLocalPlay: (time: number) => void;
   onLocalPause: (time: number) => void;
   onLocalSeek: (time: number) => void;
   onTimeRef?: (getter: () => number) => void;
   onProgress?: (currentSec: number, durationSec: number) => void;
+  onFullscreenRef?: (toggle: () => void) => void;
 }) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -84,6 +90,7 @@ export function YouTubePlayer(props: {
   const lastPolledTimeRef = useRef<{ time: number; atMs: number } | null>(null);
   const [ytError, setYtError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [playerReady, setPlayerReady] = useState(false);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -93,7 +100,7 @@ export function YouTubePlayer(props: {
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(() => {
     const el = wrapperRef.current;
     if (!el) return;
     if (document.fullscreenElement === el) {
@@ -101,7 +108,24 @@ export function YouTubePlayer(props: {
     } else {
       void el.requestFullscreen();
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    props.onFullscreenRef?.(toggleFullscreen);
+  }, [props.onFullscreenRef, toggleFullscreen]);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !playerReady) return;
+    if (props.muted) {
+      player.mute?.();
+    } else {
+      player.unMute?.();
+      if (props.volume !== undefined) {
+        player.setVolume?.(props.volume);
+      }
+    }
+  }, [props.volume, props.muted, playerReady]);
 
   const applyPlaybackState = useCallback(
     (player: YTPlayer, state: PlaybackStateDTO, clockOffsetMs: number) => {
@@ -173,6 +197,7 @@ export function YouTubePlayer(props: {
         events: {
           onReady: (ev) => {
             playerReadyRef.current = true;
+            setPlayerReady(true);
             props.onTimeRef?.(() => ev.target.getCurrentTime?.() ?? 0);
             if (latestPlaybackRef.current) {
               applyPlaybackState(ev.target, latestPlaybackRef.current, clockOffsetRef.current);
@@ -258,6 +283,12 @@ export function YouTubePlayer(props: {
       }}
     >
       <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      {!playerReady && (
+        <div
+          className="wp-skeleton"
+          style={{ position: "absolute", inset: 0, zIndex: 5, pointerEvents: "none" }}
+        />
+      )}
       <button
         type="button"
         onClick={toggleFullscreen}

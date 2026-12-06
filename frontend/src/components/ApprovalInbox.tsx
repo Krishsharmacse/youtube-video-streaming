@@ -22,9 +22,9 @@ export function ApprovalInbox(props: {
   const [seekInput, setSeekInput] = useState("");
 
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
-        <Inbox size={16} />
+    <div className="wp-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 14 }}>
+        <Inbox size={15} color="#818cf8" />
         <span>
           {canReview ? `Approval Inbox (${props.pendingRequests.length})` : "Request Playback Change"}
         </span>
@@ -34,13 +34,15 @@ export function ApprovalInbox(props: {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", gap: 6 }}>
             <button
-              className="btn"
+              type="button"
+              className="wp-btn"
               onClick={() => void props.onRequestChange("PLAY", { time: props.getCurrentTime() })}
             >
               <Send size={13} /> Request Play
             </button>
             <button
-              className="btn"
+              type="button"
+              className="wp-btn"
               onClick={() => void props.onRequestChange("PAUSE", { time: props.getCurrentTime() })}
             >
               <Send size={13} /> Request Pause
@@ -59,12 +61,12 @@ export function ApprovalInbox(props: {
             style={{ display: "flex", gap: 6 }}
           >
             <input
-              className="input"
+              className="wp-input"
               placeholder="Seek seconds (e.g. 90)"
               value={seekInput}
               onChange={(e) => setSeekInput(e.target.value)}
             />
-            <button className="btn" type="submit">
+            <button className="wp-btn" type="submit">
               Request Seek
             </button>
           </form>
@@ -79,12 +81,12 @@ export function ApprovalInbox(props: {
             style={{ display: "flex", gap: 6 }}
           >
             <input
-              className="input"
+              className="wp-input"
               placeholder="YouTube URL or Video ID"
               value={videoInput}
               onChange={(e) => setVideoInput(e.target.value)}
             />
-            <button className="btn btn-primary" type="submit">
+            <button className="wp-btn wp-btn-primary" type="submit">
               Request Video
             </button>
           </form>
@@ -92,7 +94,7 @@ export function ApprovalInbox(props: {
       )}
 
       {props.pendingRequests.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 200, overflowY: "auto" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 190, overflowY: "auto" }}>
           {props.pendingRequests.map((req) => (
             <div
               key={req.requestId}
@@ -102,15 +104,15 @@ export function ApprovalInbox(props: {
                 justifyContent: "space-between",
                 gap: 8,
                 padding: "8px 10px",
-                borderRadius: 8,
-                background: "#0b1220",
-                border: "1px solid #1e293b",
-                fontSize: 13,
+                borderRadius: 9,
+                background: "rgba(9, 9, 11, 0.7)",
+                border: "1px solid var(--border-subtle)",
+                fontSize: 12.5,
               }}
             >
               <div>
                 <strong>{req.username}</strong> requested{" "}
-                <span style={{ color: "#93c5fd" }}>{req.actionType}</span>
+                <span style={{ color: "#a5b4fc", fontWeight: 600 }}>{req.actionType}</span>
                 {req.payload.videoId ? ` (${req.payload.videoId})` : ""}
                 {req.payload.time !== undefined ? ` (${Math.round(req.payload.time)}s)` : ""}
               </div>
@@ -118,7 +120,8 @@ export function ApprovalInbox(props: {
               {canReview && (
                 <div style={{ display: "flex", gap: 4 }}>
                   <button
-                    className="btn btn-success"
+                    type="button"
+                    className="wp-btn wp-btn-success"
                     style={{ padding: "4px 8px" }}
                     onClick={() => void props.onReviewRequest(req.requestId, "APPROVED")}
                     title="Approve"
@@ -126,7 +129,8 @@ export function ApprovalInbox(props: {
                     <Check size={13} />
                   </button>
                   <button
-                    className="btn btn-danger"
+                    type="button"
+                    className="wp-btn wp-btn-danger"
                     style={{ padding: "4px 8px" }}
                     onClick={() => void props.onReviewRequest(req.requestId, "REJECTED")}
                     title="Reject"
@@ -141,7 +145,7 @@ export function ApprovalInbox(props: {
       )}
 
       {canReview && props.pendingRequests.length === 0 && (
-        <div style={{ fontSize: 12, color: "#94a3b8" }}>No pending participant requests.</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted)" }}>No pending participant requests.</div>
       )}
     </div>
   );
