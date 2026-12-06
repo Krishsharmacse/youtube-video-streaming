@@ -310,11 +310,25 @@ export function HomePage(props: {
               justifyContent: "space-between",
             }}
           >
-            <div style={{ fontSize: 14 }}>
-              Signed in as <strong>{auth.username}</strong>{" "}
-              <span style={{ color: "#94a3b8" }}>
-                {auth.email ? `(${auth.email})` : "(Guest)"}
+            <div style={{ fontSize: 14, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span>
+                Signed in as <strong>{auth.username}</strong>{" "}
+                <span style={{ color: "#94a3b8" }}>
+                  {auth.email ? `(${auth.email})` : "(Guest)"}
+                </span>
               </span>
+              {auth.email && (
+                <span
+                  className="badge"
+                  style={{
+                    background: "rgba(22, 163, 74, 0.2)",
+                    color: "#86efac",
+                    border: "1px solid rgba(22, 163, 74, 0.45)",
+                  }}
+                >
+                  ✓ Verified
+                </span>
+              )}
             </div>
             <button className="btn" onClick={handleLogout}>
               <LogOut size={14} /> Sign Out

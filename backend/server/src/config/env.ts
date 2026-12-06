@@ -27,11 +27,16 @@ const EnvSchema = z.object({
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
   SMTP_FROM: z.string().default("WatchParty <noreply@watchparty.local>"),
 });
 
 export type ServerEnv = z.infer<typeof EnvSchema>;
 
 export function loadEnv(): ServerEnv {
-  return EnvSchema.parse(process.env);
+  const parsed = EnvSchema.parse(process.env);
+  return {
+    ...parsed,
+    SMTP_PASS: parsed.SMTP_PASS || parsed.SMTP_PASSWORD,
+  };
 }
