@@ -92,6 +92,7 @@ export function YouTubePlayer(props: {
   const [ytError, setYtError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
+  const [needsTapToPlay, setNeedsTapToPlay] = useState(false);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -155,7 +156,16 @@ export function YouTubePlayer(props: {
 
         if (state.playState === "PLAYING") {
           player.playVideo();
+          // Mobile browsers may block unmuted autoplay; show tap-to-sync if still not playing after 1.2s
+          setTimeout(() => {
+            const p = playerRef.current;
+            const YTState = window.YT?.PlayerState;
+            if (p && YTState && p.getPlayerState?.() !== YTState.PLAYING && !canControlRef.current) {
+              setNeedsTapToPlay(true);
+            }
+          }, 1200);
         } else if (state.playState === "PAUSED") {
+          setNeedsTapToPlay(false);
           player.pauseVideo();
         }
         player.setPlaybackRate?.(state.playbackRate || 1);
@@ -208,6 +218,10 @@ export function YouTubePlayer(props: {
           onStateChange: (ev) => {
             const YTState = window.YT?.PlayerState;
             if (!YTState) return;
+
+            if (ev.data === YTState.PLAYING) {
+              setNeedsTapToPlay(false);
+            }
 
             if (ev.data === YTState.PLAYING && pendingInitialSeekRef.current !== null) {
               const seekTarget = pendingInitialSeekRef.current;
@@ -338,6 +352,38 @@ export function YouTubePlayer(props: {
           }}
           title="Playback is controlled by the Host and Moderators"
         />
+      )}
+      {needsTapToPlay && !props.canControl && (
+        <button
+          type="button"
+          className="wp-btn wp-btn-primary"
+          onClick={() => {
+            const player = playerRef.current;
+            const state = latestPlaybackRef.current;
+            if (!player || !state) return;
+            const target =
+              state.playState === "PLAYING"
+                ? state.baseTimeSec +
+                  (Math.max(0, Date.now() + clockOffsetRef.current - state.serverTimestampMs) / 1000) *
+                    state.playbackRate
+                : state.baseTimeSec;
+            player.seekTo(Math.max(0, target), true);
+            player.playVideo();
+            setNeedsTapToPlay(false);
+          }}
+          style={{
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%, -50%)",
+            zIndex: 30,
+            padding: "12px 20px",
+            fontSize: 14,
+            borderRadius: 999,
+          }}
+        >
+          Tap to Sync & Play
+        </button>
       )}
       {!props.playback?.videoId && (
         <div
