@@ -88,6 +88,7 @@ export function YouTubePlayer(props: {
   const clockOffsetRef = useRef(props.clockOffsetMs);
   clockOffsetRef.current = props.clockOffsetMs;
   const lastPolledTimeRef = useRef<{ time: number; atMs: number } | null>(null);
+  const pendingInitialSeekRef = useRef<number | null>(null);
   const [ytError, setYtError] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
@@ -143,6 +144,7 @@ export function YouTubePlayer(props: {
       try {
         if (currentVideoRef.current !== state.videoId) {
           currentVideoRef.current = state.videoId;
+          pendingInitialSeekRef.current = targetTime > 1 ? targetTime : null;
           player.loadVideoById(state.videoId, Math.max(0, targetTime));
         } else {
           const localTime = player.getCurrentTime?.() ?? 0;
@@ -204,9 +206,20 @@ export function YouTubePlayer(props: {
             }
           },
           onStateChange: (ev) => {
-            if (isApplyingRemoteRef.current || !canControlRef.current) return;
             const YTState = window.YT?.PlayerState;
             if (!YTState) return;
+
+            if (ev.data === YTState.PLAYING && pendingInitialSeekRef.current !== null) {
+              const seekTarget = pendingInitialSeekRef.current;
+              pendingInitialSeekRef.current = null;
+              const current = ev.target.getCurrentTime?.() ?? 0;
+              if (Math.abs(current - seekTarget) >= 1.0) {
+                ev.target.seekTo(Math.max(0, seekTarget), true);
+              }
+              return;
+            }
+
+            if (isApplyingRemoteRef.current || !canControlRef.current) return;
             const time = ev.target.getCurrentTime?.() ?? 0;
             if (ev.data === YTState.PLAYING) {
               props.onLocalPlay(time);
